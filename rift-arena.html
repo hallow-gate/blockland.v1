@@ -292,7 +292,7 @@ function onNet(m){
     case 'defs':DEF=m;showDesc();break;
     case 'full':$('mstat').textContent='Server full.';break;
     case 'pg':pingMs=Math.round(performance.now()-m.c);break;
-    case 'hi':lastHi=performance.now();myId=m.id;myTeam=m.team;myCh=m.ch;MAP=m.map;buildWorld(m.blds);startGame();resumed=true;break;
+    case 'hi':lastHi=performance.now();myId=m.id;myTeam=m.team;myCh=m.ch;MAP=m.map;if(!(m.resumed&&scene&&scene.userData.ok&&Object.keys(bldObjs).length))buildWorld(m.blds);startGame();resumed=true;break;
     case 's':onSnap(m);break;
     case 'ro':ro=m;if($('score').style.display==='flex')renderScore();if(m.final)showOver(m);break;
     case 'ev':if(m.k==='gold'){floatTxt(m.x,m.z,'+'+m.v+'g','#ffd24a',16);tone(900,.08,'sine',.05,1300)}else if(m.k==='msg')hint(m.s);break;
@@ -537,11 +537,11 @@ const fx=[];const partMats={};
 function pmat(c){return partMats[c]||(partMats[c]=new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:1,depthWrite:false}))}
 function ringFx(x,z,r,col,life=.6,y=.4,grow=1){const m=mesh(G.ring,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}),.1,.1,1);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);fxG.add(m);fx.push({m,t:0,life,upd:p=>{const s=r*(grow?(.2+.8*Math.sin(p*Math.PI/2)):1);m.scale.set(s,s,1);m.material.opacity=.9*(1-p)}})}
 function discFx(x,z,r,col,life=.5,op=.5){const m=mesh(G.disc,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false}),r,r,1);m.rotation.x=-Math.PI/2;m.position.set(x,.3,z);fxG.add(m);fx.push({m,t:0,life,upd:p=>{m.material.opacity=op*(1-p)}})}
-function puff(x,y,z,col,n=10,spd=6,life=.6,size=.25,up=1){n=Math.max(1,Math.round(n*(window.QF||1)));size*=1.3;for(let i=0;i<n;i++){const m=mesh(G.sph,new THREE.MeshBasicMaterial({color:col,transparent:true,depthWrite:false}),size,size,size,x,y,z);fxG.add(m);const a=Math.random()*6.28,s=spd*(.3+Math.random()*.7),vy=(Math.random()*.8+.2)*spd*up,vx=Math.cos(a)*s,vz=Math.sin(a)*s,l=life*(.6+Math.random()*.6);fx.push({m,t:0,life:l,upd:p=>{m.position.x+=vx*.016;m.position.z+=vz*.016;m.position.y+=(vy-p*vy*2)*.016;m.material.opacity=1-p;const k=size*(1-p*.6);m.scale.set(k,k,k)}})}}
+function puff(x,y,z,col,n=10,spd=6,life=.6,size=.25,up=1){n=Math.max(1,Math.round(n*(window.QF||1)));size*=1.3;for(let i=0;i<n;i++){const m=mesh(G.sph,window.__poolGet(col),size,size,size,x,y,z);fxG.add(m);const a=Math.random()*6.28,s=spd*(.3+Math.random()*.7),vy=(Math.random()*.8+.2)*spd*up,vx=Math.cos(a)*s,vz=Math.sin(a)*s,l=life*(.6+Math.random()*.6);fx.push({m,t:0,life:l,upd:p=>{const _d=window.__fdt||.016;m.position.x+=vx*_d;m.position.z+=vz*_d;m.position.y+=(vy-p*vy*2)*_d;m.material.opacity=1-p;const k=size*(1-p*.6);m.scale.set(k,k,k)}})}}
 function pillar(x,z,col,h=30,w=1.2,life=.5){const m=mesh(G.cyl,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.9,depthWrite:false}),w,h,w,x,h/2,z);fxG.add(m);fx.push({m,t:0,life,upd:p=>{m.material.opacity=.9*(1-p);m.scale.x=m.scale.z=w*(1+p*1.4)}})}
 function beam(x1,y1,z1,x2,y2,z2,col,life=.18,w=.12){const dx=x2-x1,dy=y2-y1,dz=z2-z1,L=hyp(dx,dy,dz);const m=mesh(G.cyl,new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:1,depthWrite:false}),w,L,w);m.position.set((x1+x2)/2,(y1+y2)/2,(z1+z2)/2);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(dx,dy,dz).normalize());fxG.add(m);fx.push({m,t:0,life,upd:p=>{m.material.opacity=1-p}})}
 function bolt(x1,y1,z1,x2,y2,z2,col,spd=22,size=.3,trail=true){const m=mesh(G.sph,MBB(col),size,size,size,x1,y1,z1);fxG.add(m);const L=hyp(x2-x1,y2-y1,z2-z1),life=Math.max(.05,L/spd);fx.push({m,t:0,life,upd:p=>{m.position.set(lerp(x1,x2,p),lerp(y1,y2,p),lerp(z1,z2,p));if(trail&&Math.random()<.6)puff(m.position.x,m.position.y,m.position.z,col,1,.5,.3,size*.7,0)}})}
-function updFx(dt){for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const p=Math.min(1,f.t/f.life);f.upd(p);if(p>=1){fxG.remove(f.m);if(f.m.material&&f.m.material.dispose&&!f.m.material.userData.shared)f.m.material.dispose();fx.splice(i,1)}}if(fx.length>(MOB?220:400)){for(let i=0;i<80;i++){const f=fx.shift();fxG.remove(f.m)}}}
+function updFx(dt){window.__fdt=dt;for(let i=fx.length-1;i>=0;i--){const f=fx[i];f.t+=dt;const p=Math.min(1,f.t/f.life);f.upd(p);if(p>=1){fxG.remove(f.m);if(f.m.material&&f.m.material.userData.pooled)window.__poolPut(f.m.material);else if(f.m.material&&f.m.material.dispose&&!f.m.material.userData.shared)f.m.material.dispose();fx.splice(i,1)}}if(fx.length>(MOB?220:400)){for(let i=0;i<80;i++){const f=fx.shift();fxG.remove(f.m);if(f.m.material&&f.m.material.userData.pooled)window.__poolPut(f.m.material)}}}
 // ---------- screen helpers ----------
 function toScr(x,y,z){tmpV.set(x,y,z).project(cam);return[(tmpV.x*.5+.5)*innerWidth,(-tmpV.y*.5+.5)*innerHeight,tmpV.z<1]}
 function floatTxt(x,z,t,col='#fff',size=18,y=2.8){const [sx,sy,ok]=toScr(x+(Math.random()-.5)*1.2,y,z);if(!ok||sx<-50||sx>innerWidth+50)return;const d=document.createElement('div');d.className='fl';d.textContent=t;d.style.cssText+=`left:${sx}px;top:${sy}px;color:${col};font-size:${size}px`;document.body.appendChild(d);setTimeout(()=>d.remove(),1000)}
@@ -840,6 +840,10 @@ function drawFogAndMap(){
   const ce=ent.h[myId];if(ce){mmx.strokeStyle='#fff';mmx.lineWidth=1;const w=60*k,h=44*k;mmx.strokeRect(X(camX)-w/2,X(camZ)-h/2+4*k,w,h)}
 }
 // ---------- main loop ----------
+let CZ=0.8;try{CZ=Math.min(1.3,Math.max(.5,+localStorage.getItem('riftzoom')||.8))}catch(e){}
+const setZoom=z=>{CZ=Math.min(1.3,Math.max(.5,z));try{localStorage.setItem('riftzoom',CZ)}catch(e){}};
+addEventListener('wheel',e=>{if(!inGame||e.target.closest&&e.target.closest('#shop,#score'))return;setZoom(CZ*(e.deltaY>0?1.07:.93))},{passive:true});
+addEventListener('keydown',e=>{if(!inGame||e.target.tagName==='INPUT')return;if(e.key==='[')setZoom(CZ*1.08);else if(e.key===']')setZoom(CZ*.92)});
 let last=performance.now(),camX=0,camZ=0,fogT=0,t0=0;
 function startGame(){
   inGame=true;$('menu').style.display='none';$('hud').style.display='block';buildHUD();
@@ -862,7 +866,7 @@ function loop(now){
   // camera
   const ce=ent.h[myId];if(ce&&ce.x!==null&&!camFree){camX=lerp(camX,ce.x,1-Math.exp(-14*dt));camZ=lerp(camZ,ce.z,1-Math.exp(-14*dt))}
   shk*=Math.pow(.02,dt);const sx=(Math.random()-.5)*shk,sz=(Math.random()-.5)*shk;
-  cam.position.set(camX+sx,MOB?34:36,camZ+21+sz);cam.lookAt(camX+sx,0,camZ-2+sz);
+  cam.position.set(camX+sx,(MOB?34:36)*CZ,camZ+21*CZ+sz);cam.lookAt(camX+sx,0,camZ-2*CZ+sz);
   // bar billboards in world space
   for(const kind of['h','m','j']){for(const id in ent[kind]){const e=ent[kind][id];const bar=e.g.userData.bar;if(bar&&!e.hidden){bar.quaternion.copy(e.g.quaternion).invert().multiply(cam.quaternion)}}}
   for(const f of ANIM)f(t0);
@@ -1821,7 +1825,7 @@ function terrain2(){const _t0=performance.now();
 const __bR=buildRocks;buildRocks=function(list,skip){const out=__bR(list,skip);out.forEach(m=>{m.userData.rock=1;if(typeof MAP!=='undefined'&&MAP&&list===MAP.rocks)m.userData.cliff=1});return out};
 const __bWl=buildWalls;buildWalls=function(list){const out=__bWl(list);out.forEach(m=>{m.userData.rock=1;m.userData.cliff=1});return out};
 function entLift(){if(typeof T2==='undefined'||!T2.ok)return;for(const k of['h','m','j','p']){const o=ent[k];if(!o)continue;for(const id in o){const e=o[id];if(e&&e.g&&typeof e.x==='number'&&typeof e.z==='number')e.g.position.y+=HF(e.x,e.z)}}
-  const cy=HF(camX,camZ)*.8;T2.camY=(T2.camY===undefined?cy:T2.camY+(cy-T2.camY)*.12);cam.position.y+=T2.camY;cam.lookAt(cam.position.x,T2.camY,cam.position.z-23);if(window.__dbgcam)window.__dbgcam(cam)}
+  const cy=HF(camX,camZ)*.8;T2.camY=(T2.camY===undefined?cy:T2.camY+(cy-T2.camY)*.12);cam.position.y+=T2.camY;cam.lookAt(cam.position.x,T2.camY,cam.position.z-23*CZ);if(window.__dbgcam)window.__dbgcam(cam)}
 function heroAnim(dt){entLift();monAnim(dt);for(const id in ent.h){const e=ent.h[id];if(e.x===null||e.hidden)continue;const H=e.g.userData.hr;if(!H)continue;
   const mv=e.mv||0,rc=!!(e.fl&2)&&!e.dead;
   if(rc&&!H.rc){H.rc=1;H.rcT=0;H.rcX=e.x;H.rcZ=e.z;H.castT=0;RCFX.fire({bt:9})}
@@ -2093,4 +2097,39 @@ cv.addEventListener('touchend',endPan);cv.addEventListener('touchcancel',endPan)
 (function(){const prev=send;send=function(o){if(o&&o.t==='dir'&&(Math.abs(o.x)>.1||Math.abs(o.z)>.1)&&camFree)recenter();return prev(o)}})();
 
 const __bwZ=buildWorld;buildWorld=function(b){__bwZ(b);try{terrain2()}catch(e){console.error('terrain2',e)}};
+
+// ===== PERF PATCH 1: frustum-cull instanced scenery =====
+// three r128 culls an InstancedMesh as ONE object using the base geometry's sphere, so the original code set frustumCulled=false
+// and every rock, tree and flower on the 300x300 map (~1.6M triangles) was drawn every frame. Split them into 48x48 tiles that
+// each get their own bounding sphere, so only the tiles on screen are drawn.
+function tileInstanced(){
+  const T=48,add=[],del=[],m=new THREE.Matrix4(),e=m.elements,col=new THREE.Color();
+  for(const o of world.children){
+    if(!o.isInstancedMesh||o.count<12)continue;
+    const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();
+    const gr=g.boundingSphere.radius,gc=g.boundingSphere.center.length(),cells=new Map();
+    for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);const k=Math.floor((e[12]+300)/T)+','+Math.floor((e[14]+300)/T);let a=cells.get(k);if(!a)cells.set(k,a=[]);a.push(i)}
+    if(cells.size<2)continue;
+    for(const idx of cells.values()){
+      const tg=new THREE.BufferGeometry();for(const k in g.attributes)tg.setAttribute(k,g.attributes[k]);if(g.index)tg.setIndex(g.index);
+      const im=new THREE.InstancedMesh(tg,o.material,idx.length);let cx=0,cy=0,cz=0;const pts=[];
+      idx.forEach((src,j)=>{o.getMatrixAt(src,m);const s=Math.max(Math.hypot(e[0],e[1],e[2]),Math.hypot(e[4],e[5],e[6]),Math.hypot(e[8],e[9],e[10]));pts.push([e[12],e[13],e[14],(gr+gc)*s]);cx+=e[12];cy+=e[13];cz+=e[14];im.setMatrixAt(j,m);if(o.instanceColor){o.getColorAt(src,col);im.setColorAt(j,col)}});
+      cx/=idx.length;cy/=idx.length;cz/=idx.length;let r=0;for(const p of pts)r=Math.max(r,Math.hypot(p[0]-cx,p[1]-cy,p[2]-cz)+p[3]);
+      tg.boundingSphere=new THREE.Sphere(new THREE.Vector3(cx,cy,cz),r+2);
+      im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
+      im.userData=Object.assign({},o.userData);im.renderOrder=o.renderOrder;im.frustumCulled=true;add.push(im)}
+    del.push(o)}
+  del.forEach(o=>{world.remove(o);if(o.dispose)o.dispose()});add.forEach(o=>world.add(o))}
+const __bwTile=buildWorld;buildWorld=function(b){__bwTile(b);try{tileInstanced()}catch(e){console.error('tileInstanced',e)}};
+
+// ===== PERF PATCH 2: adaptive resolution (lowers render scale while fps < 28, restores it when fps recovers) =====
+(function(){let pr=null,lastAdj=0;const MAXPR=Math.min(devicePixelRatio||1,MOB?1:1.5);
+  setInterval(()=>{if(!R||!inGame||!fpsV)return;if(pr===null)pr=R.getPixelRatio();const now=performance.now();if(now-lastAdj<2500)return;
+    if(fpsV<28&&pr>.55){pr=Math.max(.55,pr*.82);R.setPixelRatio(pr);resize();lastAdj=now}
+    else if(fpsV>=55&&pr<MAXPR){pr=Math.min(MAXPR,pr*1.1);R.setPixelRatio(pr);resize();lastAdj=now}},1000)})();
+
+// ===== PERF PATCH 3: pool particle materials (puff() created and disposed one material per particle) =====
+const __pool=[];window.__poolGet=c=>{const m=__pool.pop()||new THREE.MeshBasicMaterial({transparent:true,depthWrite:false});m.color.set(c);m.opacity=1;m.userData.pooled=1;return m};
+window.__poolPut=m=>{if(__pool.length<600)__pool.push(m);else m.dispose()};
+
 </script></body></html>

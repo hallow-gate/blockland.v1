@@ -1,0 +1,61 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Install Android NDK and Tauri CLI
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.2.12479018" > /dev/null
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          npm install -g @tauri-apps/cli@2.13.0
+
+      - name: Create the Android project
+        run: |
+          tauri android init --ci
+          tauri icon src-tauri/icons/icon.png
+          APP=src-tauri/gen/android/app/src/main
+          cp android/MainActivity.kt "$APP/java/com/blockland/game/MainActivity.kt"
+          sed -i 's/<activity/<activity android:screenOrientation="sensorLandscape"/' "$APP/AndroidManifest.xml"
+
+      - name: Build
+        run: tauri android build --apk --target aarch64 armv7
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          else
+            export KEYSTORE_PASSWORD=temporary123
+            keytool -genkeypair -keystore release.jks -alias blockland -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$KEYSTORE_PASSWORD" -keypass "$KEYSTORE_PASSWORD" -dname CN=Blockland
+          fi
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          IN=$(find src-tauri/gen/android/app/build/outputs/apk -name '*-release-unsigned.apk' | head -1)
+          "$TOOLS/zipalign" -f -p 4 "$IN" aligned.apk
+          "$TOOLS/apksigner" sign --ks release.jks --ks-key-alias blockland \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEYSTORE_PASSWORD --out Blockland.apk aligned.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Blockland-apk
+          path: Blockland.apk

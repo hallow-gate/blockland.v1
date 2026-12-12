@@ -1,0 +1,19 @@
+# Render Blueprint: one FREE web service = Rust game server + website.
+services:
+  - type: web
+    name: blockland
+    runtime: docker
+    plan: free
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      # Free tier = 0.1 CPU, 512 MB RAM and 100 GB/month outbound traffic. These caps keep the server healthy
+      # instead of letting it fall over; raise them when you move to a paid plan.
+      - key: MAX_CONNS
+        value: "400"
+      - key: MAX_ROOMS
+        value: "40"
+      - key: MAX_CONNS_PER_IP
+        value: "100"

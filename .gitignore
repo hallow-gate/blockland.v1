@@ -1,0 +1,8 @@
+src-tauri/target/
+src-tauri/gen/
+server/target/
+desktop/node_modules/
+desktop/dist/
+legacy-node/node_modules/
+*.jks
+*.apk

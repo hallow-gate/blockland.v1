@@ -1,0 +1,39 @@
+{
+  "name": "blockland-desktop",
+  "version": "2.0.0",
+  "description": "Blockland desktop app (Windows + macOS 10.13 High Sierra and newer)",
+  "author": "Blockland",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --x64 --ia32 --publish never",
+    "dist:mac": "electron-builder --mac --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "26.6.10",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "com.blockland.game",
+    "productName": "Blockland",
+    "copyright": "Blockland",
+    "asar": true,
+    "directories": { "output": "dist", "buildResources": "build" },
+    "files": [ "main.js", "package.json", { "from": "../web", "to": "web", "filter": ["**/*", "!**/H"] } ],
+    "mac": {
+      "target": [ { "target": "dmg", "arch": ["x64"] }, { "target": "zip", "arch": ["x64"] } ],
+      "category": "public.app-category.games",
+      "minimumSystemVersion": "10.13.0",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": { "title": "Blockland" },
+    "win": {
+      "target": [ { "target": "nsis", "arch": ["x64", "ia32"] }, { "target": "portable", "arch": ["x64"] } ]
+    },
+    "nsis": { "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true },
+    "artifactName": "Blockland-${version}-${os}-${arch}.${ext}"
+  }
+}

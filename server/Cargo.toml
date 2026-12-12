@@ -1,0 +1,22 @@
+[package]
+name = "blockland-server"
+version = "2.0.0"
+edition = "2021"
+description = "Blockland / Magic Arena / Rift Arena game server (Rust port of the Node.js servers)"
+rust-version = "1.80"
+
+[dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "signal", "fs"] }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "ws", "query", "macros"] }
+tower-http = { version = "0.6", default-features = false, features = ["fs", "compression-gzip"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+fastrand = "2"
+futures-util = { version = "0.3", default-features = false, features = ["std", "sink"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+# NOTE: panic = "abort" is deliberately NOT set: a bug inside one world must only take down that world.

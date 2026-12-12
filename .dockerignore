@@ -1,0 +1,10 @@
+**/target
+**/node_modules
+legacy-node
+desktop
+src-tauri
+android
+.git
+.github
+server/tests
+server/tools
